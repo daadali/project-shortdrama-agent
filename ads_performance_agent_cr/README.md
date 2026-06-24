@@ -30,6 +30,17 @@ graph TD
 
 ---
 
+## ✨ Key Features & Capabilities
+
+- **Interactive Marketing Assistant**: Chat natively with your ad campaigns and target KPIs.
+- **Database-Driven Date Query Tracking**: Displays precise database time range badges (using table `event_date` or column filters) directly on country headers, trend dashboards, and visualizers rather than local client system times.
+- **Split Dual-Axis IAA Retention Charts**: Splits Day 1 retention metrics into two dedicated analytical charts:
+  1. **Installs & CPI**: Installs plotted against Cost-Per-Install ($).
+  2. **In-App Actions & CPA**: In-app action performance plotted against Cost-Per-Action ($).
+- **Automated HTML Dashboard Generation**: Spawns standalone card-based ECharts visualizers with integrated date header extraction logic.
+
+---
+
 ## 🛠️ Prerequisites
 
 Before running locally or deploying, ensure you have the following installed:
