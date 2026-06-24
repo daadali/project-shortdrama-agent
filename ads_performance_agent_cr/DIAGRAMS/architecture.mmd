@@ -1,0 +1,11 @@
+%% Architecture diagram for Ads Performance Agent
+graph LR
+  U[User Chat] --> MA["my_agent (root)"]
+  MA --> PARSER["parser"]
+  MA --> PLANNER["planner"]
+  MA --> ANALYZER["analyzer"]
+  PARSER --> BQ["BQ Executor (BigQuery)"]
+  ANALYZER --> GCS["GCS (Cloud Storage)"]
+  MA --> LLM["Vertex / Gemini (google-genai)"]
+  BQ --> DB["Postgres (session/canvas)"]
+  PLANNER --> VIS["Visualizer / UI Canvas"]

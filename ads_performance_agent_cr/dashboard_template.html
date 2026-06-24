@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ShortDrama Intelligence</title>
+    <!-- Apache ECharts (gstatic mirror) -->
+    <script src="https://www.gstatic.com/external_hosted/echarts/echarts-en.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style type="text/css">
+      {{ css_styles | safe }}
+    </style>
+  </head>
+  <body>
+    <header class="dashboard-header">
+      <div class="header-content">
+        <h1>Marketing Intelligence Command Center</h1>
+        <p>{{ subtitle }}</p>
+      </div>
+    </header>
+
+    <div class="main-content">
+
+      {% if scorecards %}
+      <div class="scorecards-container">
+        {% for card in scorecards %}
+        <div class="scorecard">
+          <div class="scorecard-title">{{ card.title }}</div>
+          <div class="scorecard-value-container">
+            <div class="scorecard-value">{{ card.value }}</div>
+            {% if card.trend_val %}
+            <div class="scorecard-trend trend-{{ card.trend_direction }}">
+              {% if card.trend_direction == 'up' %}↑{% elif card.trend_direction == 'down' %}↓{% endif %}
+              {{ card.trend_val }}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div id="dashboard-grid" class="dashboard-grid">
+        <!-- Charts will be dynamically injected here -->
+      </div>
+    </div>
+
+    <!-- Data Injection via Jinja2 -->
+    <script>
+      const CHART_PLAN = {{ chart_plan_json | safe }};
+      const RAW_DATA = {{ raw_data_json | safe }};
+
+      function renderDashboard() {
+          const grid = document.getElementById('dashboard-grid');
+          const columns = RAW_DATA.columns || [];
+          const rows = RAW_DATA.rows || [];
+
+          // Convert raw data to an array of objects
+          const dataObjects = rows.map(row => {
+              let obj = {};
+              columns.forEach((col, idx) => {
+                  obj[col] = row[idx];
+              });
+              return obj;
+          });
+
+          CHART_PLAN.forEach((chart, index) => {
+              const map = chart.data_mapping || {};
+              const chartId = `chart-${index}`;
+
+              let badgeClass = 'badge-bar';
+              let badgeText = 'Bar Chart';
+              if (chart.chart_type === 'trend') {
+                  badgeClass = 'badge-trend';
+                  badgeText = 'Trend Line';
+              } else if (chart.chart_type === 'bubble') {
+                  badgeClass = 'badge-bubble';
+                  badgeText = 'Scatter Plot';
+              }
+
+              // Create DOM element
+              const card = document.createElement('div');
+              card.className = "dashboard-card";
+              card.innerHTML = `
+                  <div class="card-header-row">
+                      <h2>${chart.title || 'Chart insight'}</h2>
+                      <span class="badge ${badgeClass}">${badgeText}</span>
+                  </div>
+                  <div id="${chartId}" class="chart-container"></div>
+              `;
+
+              // Full width for trend charts, half width for others
+              if (chart.chart_type === 'trend') {
+                  card.classList.add('trend-card');
+              }
+
+              grid.appendChild(card);
+
+              // Initialize ECharts
+              const chartDom = document.getElementById(chartId);
+              const myChart = echarts.init(chartDom);
+              let option = {};
+
+              if (chart.chart_type === 'trend') {
+                  // Interactive Trend Multi-Line Chart
+                  const xAxisCol = map.x_axis_column;
+                  const yAxisCol = map.y_axis_column;
+                  const seriesCol = map.series_column;
+
+                  const seriesMap = {};
+                  const xValues = new Set();
+
+                  dataObjects.forEach(d => {
+                      const xVal = d[xAxisCol];
+                      const sVal = d[seriesCol] || 'Total';
+                      const rawY = d[yAxisCol];
+                      const yVal = (rawY === null || rawY === "" || isNaN(parseFloat(rawY))) ? null : parseFloat(rawY);
+                      xValues.add(xVal);
+
+                      if (!seriesMap[sVal]) {
+                          seriesMap[sVal] = {};
+                      }
+                      seriesMap[sVal][xVal] = yVal;
+                  });
+
+                  const sortedX = Array.from(xValues).sort();
+                  const seriesData = Object.keys(seriesMap).map(sName => {
+                      return {
+                          name: sName,
+                          type: 'line',
+                          smooth: true,
+                          connectNulls: true,
+                          symbolSize: 8,
+                          lineStyle: { width: 3 },
+                          data: sortedX.map(x => seriesMap[sName].hasOwnProperty(x) ? seriesMap[sName][x] : null)
+                      };
+                  });
+
+                  option = {
+                      tooltip: { trigger: 'axis', backgroundColor: 'rgba(255, 255, 255, 0.95)', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' } },
+                      legend: { data: Object.keys(seriesMap), bottom: 0, icon: 'circle' },
+                      grid: { left: '3%', right: '4%', bottom: '15%', top: '10%', containLabel: true },
+                      xAxis: { type: 'category', data: sortedX, axisLine: { lineStyle: { color: '#e2e8f0' } }, axisLabel: { color: '#64748b' } },
+                      yAxis: { type: 'value', scale: true, splitLine: { lineStyle: { type: 'dashed', color: '#f8fafc' } }, axisLabel: { color: '#64748b' } },
+                      series: seriesData
+                  };
+
+              } else if (chart.chart_type === 'comparative_bar' || chart.chart_type === 'bar') {
+                  // Comparative or Standard Bar Chart
+                  const entityCol = map.entity_column || 'visualizer_entity_group';
+                  const targetId = map.target_client_id || 'Target Client';
+                  const baselineId = map.baseline_client_id || 'Market Average';
+
+                  let categoryCols = [];
+                  if (map.category_columns && Array.isArray(map.category_columns)) {
+                      categoryCols = map.category_columns;
+                  } else if (map.category_column) {
+                      categoryCols = [map.category_column];
+                  }
+
+                  const metrics = map.metrics_to_compare || [];
+
+                  // Determine if the baseline actually exists in the data payload
+                  const isComparative = dataObjects.length > 0 && dataObjects[0].hasOwnProperty(entityCol);
+
+                  let xData = [];
+                  let seriesConfig = [];
+
+                  if (categoryCols.length > 0) {
+                      // Data Breakdown by Categories
+                      const cSet = new Set();
+                      dataObjects.forEach(d => {
+                          const key = categoryCols.map(c => d[c] || '').join(' | ');
+                          if (key) {
+                              d._compositeKey = key;
+                              cSet.add(key);
+                          } else {
+                              d._compositeKey = 'Unknown';
+                              cSet.add('Unknown');
+                          }
+                      });
+                      xData = Array.from(cSet).sort();
+                      const primaryMetric = metrics[0];
+
+                      if (isComparative) {
+                          const targetVals = [];
+                          const baseVals = [];
+
+                          xData.forEach(cat => {
+                              let tSum = 0, tCnt = 0, bSum = 0, bCnt = 0;
+                              dataObjects.forEach(d => {
+                                  if (d._compositeKey === cat) {
+                                      const v = parseFloat(d[primaryMetric]) || 0;
+                                      if (d[entityCol] === targetId) { tSum += v; tCnt++; }
+                                      else { bSum += v; bCnt++; }
+                                  }
+                              });
+                              targetVals.push(tCnt > 0 ? (tSum/tCnt) : 0);
+                              baseVals.push(bCnt > 0 ? (bSum/bCnt) : 0);
+                          });
+
+                          seriesConfig = [
+                              { name: targetId, type: 'bar', data: targetVals, itemStyle: { color: '#4f46e5', borderRadius: [6, 6, 0, 0] } },
+                              { name: baselineId, type: 'bar', data: baseVals, itemStyle: { color: '#94a3b8', borderRadius: [6, 6, 0, 0] } }
+                          ];
+                      } else {
+                          // Standard Bar Chart (no baseline comparison data found)
+                          const colors = ['#4f46e5', '#0d9488', '#0ea5e9', '#8b5cf6', '#10b981'];
+                          metrics.forEach((m, idx) => {
+                              const metricVals = [];
+                              xData.forEach(cat => {
+                                  let mSum = 0, mCnt = 0;
+                                  dataObjects.forEach(d => {
+                                      if (d._compositeKey === cat) {
+                                          mSum += parseFloat(d[m]) || 0;
+                                          mCnt++;
+                                      }
+                                  });
+                                  // Using average if there are duplicates, otherwise just exact value
+                                  metricVals.push(mCnt > 0 ? (mSum/mCnt) : 0);
+                              });
+
+                              seriesConfig.push({
+                                  name: m,
+                                  type: 'bar',
+                                  data: metricVals,
+                                  itemStyle: { color: colors[idx % colors.length], borderRadius: [6, 6, 0, 0] }
+                              });
+                          });
+                      }
+                  } else {
+                      // Flat Benchmark Comparison (X-axis consists of metric names)
+                      xData = metrics;
+
+                      if (isComparative) {
+                          let targetData = {};
+                          let baselineSum = {};
+                          let baselineCount = 0;
+
+                          metrics.forEach(m => { targetData[m] = 0; baselineSum[m] = 0; });
+
+                          dataObjects.forEach(d => {
+                              const isTarget = d[entityCol] === targetId;
+                              if (!isTarget) baselineCount++;
+                              metrics.forEach(m => {
+                                  const val = parseFloat(d[m]) || 0;
+                                  if (isTarget) targetData[m] = val;
+                                  else baselineSum[m] += val;
+                              });
+                          });
+
+                          const targetSeries = metrics.map(m => targetData[m]);
+                          const baselineSeries = metrics.map(m => baselineCount > 0 ? (baselineSum[m] / baselineCount) : 0);
+
+                          seriesConfig = [
+                              { name: targetId, type: 'bar', data: targetSeries, itemStyle: { color: '#4f46e5', borderRadius: [6, 6, 0, 0] } },
+                              { name: baselineId, type: 'bar', data: baselineSeries, itemStyle: { color: '#94a3b8', borderRadius: [6, 6, 0, 0] } }
+                          ];
+                      } else {
+                          // Single row of metrics
+                          let tSum = {}; let tCnt = {};
+                          metrics.forEach(m => { tSum[m] = 0; tCnt[m] = 0; });
+                          dataObjects.forEach(d => {
+                              metrics.forEach(m => {
+                                  tSum[m] += parseFloat(d[m]) || 0;
+                                  tCnt[m]++;
+                              });
+                          });
+                          const targetSeries = metrics.map(m => tCnt[m] > 0 ? (tSum[m]/tCnt[m]) : 0);
+                          seriesConfig = [
+                              { name: targetId, type: 'bar', data: targetSeries, itemStyle: { color: '#4f46e5', borderRadius: [6, 6, 0, 0] } }
+                          ];
+                      }
+                  }
+
+                  const legendData = seriesConfig.map(s => s.name);
+
+                  option = {
+                      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: 'rgba(255, 255, 255, 0.95)', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' } },
+                      legend: { data: legendData, bottom: 0, icon: 'roundRect' },
+                      grid: { left: '3%', right: '4%', bottom: '15%', top: '10%', containLabel: true },
+                      xAxis: { type: 'category', data: xData, axisLabel: { interval: 0, rotate: xData.length > 5 ? 30 : 0, color: '#64748b' }, axisLine: { lineStyle: { color: '#e2e8f0' } } },
+                      yAxis: { type: 'value', scale: true, splitLine: { lineStyle: { type: 'dashed', color: '#f8fafc' } }, axisLabel: { color: '#64748b' } },
+                      series: seriesConfig
+                  };
+
+              } else if (chart.chart_type === 'bubble') {
+                  // 3D-Like Bubble Chart
+                  const xCol = map.x_axis_column;
+                  const yCol = map.y_axis_column;
+                  const sizeCol = map.size_column;
+
+                  let labelCols = [];
+                  if (map.category_columns && Array.isArray(map.category_columns)) {
+                      labelCols = map.category_columns;
+                  } else if (map.label_column) {
+                      labelCols = [map.label_column];
+                  }
+
+                  const bubbleData = dataObjects.map(d => {
+                      const labelValue = labelCols.map(c => d[c] || '').join(' | ');
+                      return [
+                          parseFloat(d[xCol]) || 0,
+                          parseFloat(d[yCol]) || 0,
+                          parseFloat(d[sizeCol]) || 0,
+                          labelValue || ''
+                      ];
+                  });
+
+                  const maxR = Math.max(...bubbleData.map(d => d[2])) || 1;
+
+                  option = {
+                      tooltip: {
+                          trigger: 'item',
+                          backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                          borderColor: '#e2e8f0',
+                          textStyle: { color: '#0f172a' },
+                          formatter: function (param) {
+                              return `<b>${param.data[3]}</b><br/>${map.x_axis_column}: ${param.data[0]}<br/>${map.y_axis_column}: ${param.data[1]}<br/>${map.size_column}: ${param.data[2]}`;
+                          }
+                      },
+                      xAxis: { type: 'value', scale: true, name: map.x_axis_column, nameLocation: 'middle', nameGap: 30, splitLine: { lineStyle: { type: 'dashed', color: '#f8fafc' } }, axisLabel: { color: '#64748b' } },
+                      yAxis: { type: 'value', scale: true, name: map.y_axis_column, nameLocation: 'middle', nameGap: 40, splitLine: { lineStyle: { type: 'dashed', color: '#f8fafc' } }, axisLabel: { color: '#64748b' } },
+                      series: [{
+                          type: 'scatter',
+                          symbolSize: function (data) {
+                              return (data[2] / maxR) * 50 + 10;
+                          },
+                          data: bubbleData,
+                          itemStyle: {
+                              color: new echarts.graphic.RadialGradient(0.4, 0.3, 1, [
+                                  { offset: 0, color: '#2dd4bf' },
+                                  { offset: 1, color: '#4f46e5' }
+                              ])
+                          }
+                      }]
+                  };
+              }
+
+              if (option && Object.keys(option).length > 0) {
+                  myChart.setOption(option);
+              }
+          });
+      }
+
+      document.addEventListener("DOMContentLoaded", renderDashboard);
+    </script>
+  </body>
+</html>

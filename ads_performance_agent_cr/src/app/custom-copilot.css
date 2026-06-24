@@ -1,0 +1,70 @@
+/* Custom styles for CopilotKit Sidebar */
+
+/* Dialogue bubble for agent response */
+.copilotKitMessage.copilotKitAssistantMessage {
+  background-color: #f3f4f6 !important; /* Light gray */
+  border-radius: 0.75rem !important;
+  padding: 1rem !important;
+  margin-bottom: 1rem !important;
+  border: 1px solid #e5e7eb !important;
+  max-width: 85% !important;
+  color: #1f2937 !important; /* Dark gray text */
+}
+
+/* Avatars using pseudo-elements */
+
+/* Agent Avatar */
+.copilotKitMessage.copilotKitAssistantMessage::before {
+  content: '🤖' !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 28px !important;
+  background-color: #dbeafe !important;
+  border-radius: 50% !important;
+  margin-right: 0.5rem !important;
+  font-size: 1rem !important;
+  float: left !important;
+}
+
+/* User Avatar */
+.copilotKitMessage.copilotKitUserMessage::before {
+  content: '👤' !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 28px !important;
+  background-color: #e5e7eb !important;
+  border-radius: 50% !important;
+  margin-left: 0.5rem !important;
+  font-size: 1rem !important;
+  float: right !important;
+}
+
+/* Clearfix for floats */
+.copilotKitMessage.copilotKitAssistantMessage::after,
+.copilotKitMessage.copilotKitUserMessage::after {
+  content: "" !important;
+  display: table !important;
+  clear: both !important;
+}
+
+/* Fix misalignment of message controls (icons at bottom) */
+.copilotKitMessage.copilotKitAssistantMessage .copilotKitMessageControls {
+  position: relative !important;
+  margin-top: 0.5rem !important;
+  left: auto !important;
+  display: flex !important;
+  gap: 0.75rem !important;
+  opacity: 1 !important; /* Ensure they are visible */
+}
+
+/* Move sidebar to the left */
+.copilotKitSidebarContainer,
+div:has(> .copilotKitSidebar) {
+  flex-direction: row-reverse !important;
+}
+
+

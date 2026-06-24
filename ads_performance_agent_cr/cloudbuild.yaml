@@ -1,0 +1,26 @@
+steps:
+# 1. Build the container image
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['build', '-t', 'gcr.io/$PROJECT_ID/shortdrama-agent', '.']
+
+# 2. Push the container image to Container Registry
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', 'gcr.io/$PROJECT_ID/shortdrama-agent']
+
+# 3. Deploy container image to Cloud Run
+- name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+  entrypoint: gcloud
+  args:
+  - 'run'
+  - 'deploy'
+  - 'shortdrama-agent'
+  - '--image=gcr.io/$PROJECT_ID/shortdrama-agent'
+  - '--region=us-central1'
+  - '--allow-unauthenticated'
+  - '--port=3000'
+  - '--add-cloudsql-instances=gps-search-350400:us-central1:dramaiq-agent-db'
+  - '--clear-secrets'
+  - '--set-env-vars=AGENT_URL=http://127.0.0.1:8000,GOOGLE_API_KEY=$_GOOGLE_API_KEY,POSTGRES_URL=$_POSTGRES_URL'
+
+images:
+- 'gcr.io/$PROJECT_ID/shortdrama-agent'

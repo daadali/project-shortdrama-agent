@@ -1,0 +1,22 @@
+# Ignore macOS system files
+.DS_Store
+
+# Ignore VSCode settings
+.vscode/
+
+# Global project build and dependency ignores
+**/node_modules/
+node_modules/
+**/.venv/
+.venv/
+**/.next/
+.next/
+**/__pycache__/
+__pycache__/
+*.pyc
+**/.env
+.env
+cloud-sql-proxy
+
+# Ignore nested duplicate repository folder
+shortdrama_agent_demo/
