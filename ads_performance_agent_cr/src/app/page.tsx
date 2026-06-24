@@ -248,28 +248,42 @@ const TrendCanvasWidget = ({ data }: { data: any }) => {
       const echarts = (window as any).echarts;
       const rData = data.retention_data;
       const dates = rData.event_dates || [];
-      const convValues = rData.conversion_value || [];
       const installs = rData.installs || [];
       const inAppActions = rData.in_app_actions || [];
+      const cpis = rData.cpi || [];
+      const cpas = rData.cpa || [];
 
       const isDarkMode = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
       const textColor = isDarkMode ? '#9CA3AF' : '#4B5563';
       const titleColor = isDarkMode ? '#F3F4F6' : '#1F2937';
       const borderColor = isDarkMode ? '#374151' : '#E5E7EB';
 
-      // 1. Installs vs Conversion Value Dual-Axis Chart
+      // 1. Installs vs CPI Dual-Axis Chart
       if (retentionChartRef1.current) {
         myChart1 = echarts.init(retentionChartRef1.current, null, { renderer: 'svg' });
         const option1 = {
           title: {
-            text: 'Installs & Conversion Value',
+            text: 'Installs & CPI',
             textStyle: { fontSize: 13, fontWeight: '600', color: titleColor }
           },
           tooltip: {
-            trigger: 'axis'
+            trigger: 'axis',
+            formatter: function (params: any) {
+              let rel = params[0].name;
+              params.forEach((p: any) => {
+                let val = p.value;
+                if (p.seriesName === 'CPI') {
+                  val = '$' + (val !== undefined && val !== null ? Number(val).toFixed(2) : '0.00');
+                } else {
+                  val = val !== undefined && val !== null ? Number(val).toLocaleString() : '0';
+                }
+                rel += `<br/>${p.marker} ${p.seriesName}: <b>${val}</b>`;
+              });
+              return rel;
+            }
           },
           legend: {
-            data: ['Installs', 'Conversion Value'],
+            data: ['Installs', 'CPI'],
             bottom: 0,
             textStyle: { color: textColor }
           },
@@ -296,10 +310,13 @@ const TrendCanvasWidget = ({ data }: { data: any }) => {
             },
             {
               type: 'value',
-              name: 'Conversion Value',
+              name: 'CPI ($)',
               position: 'right',
               axisLine: { show: true, lineStyle: { color: '#ec4899' } },
-              axisLabel: { color: textColor }
+              axisLabel: { 
+                formatter: '${value}',
+                color: textColor 
+              }
             }
           ],
           series: [
@@ -313,10 +330,10 @@ const TrendCanvasWidget = ({ data }: { data: any }) => {
               lineStyle: { width: 3 }
             },
             {
-              name: 'Conversion Value',
+              name: 'CPI',
               type: 'line',
               yAxisIndex: 1,
-              data: convValues,
+              data: cpis,
               smooth: true,
               color: '#ec4899',
               symbolSize: 6,
@@ -327,19 +344,32 @@ const TrendCanvasWidget = ({ data }: { data: any }) => {
         myChart1.setOption(option1);
       }
 
-      // 2. In-App Actions vs Conversion Value Dual-Axis Chart
+      // 2. In-App Actions vs CPA Dual-Axis Chart
       if (retentionChartRef2.current) {
         myChart2 = echarts.init(retentionChartRef2.current, null, { renderer: 'svg' });
         const option2 = {
           title: {
-            text: 'In-App Actions & Conversion Value',
+            text: 'In-App Actions & CPA',
             textStyle: { fontSize: 13, fontWeight: '600', color: titleColor }
           },
           tooltip: {
-            trigger: 'axis'
+            trigger: 'axis',
+            formatter: function (params: any) {
+              let rel = params[0].name;
+              params.forEach((p: any) => {
+                let val = p.value;
+                if (p.seriesName === 'CPA') {
+                  val = '$' + (val !== undefined && val !== null ? Number(val).toFixed(2) : '0.00');
+                } else {
+                  val = val !== undefined && val !== null ? Number(val).toLocaleString() : '0';
+                }
+                rel += `<br/>${p.marker} ${p.seriesName}: <b>${val}</b>`;
+              });
+              return rel;
+            }
           },
           legend: {
-            data: ['In-App Actions', 'Conversion Value'],
+            data: ['In-App Actions', 'CPA'],
             bottom: 0,
             textStyle: { color: textColor }
           },
@@ -366,10 +396,13 @@ const TrendCanvasWidget = ({ data }: { data: any }) => {
             },
             {
               type: 'value',
-              name: 'Conversion Value',
+              name: 'CPA ($)',
               position: 'right',
               axisLine: { show: true, lineStyle: { color: '#ec4899' } },
-              axisLabel: { color: textColor }
+              axisLabel: { 
+                formatter: '${value}',
+                color: textColor 
+              }
             }
           ],
           series: [
@@ -383,10 +416,10 @@ const TrendCanvasWidget = ({ data }: { data: any }) => {
               lineStyle: { width: 3 }
             },
             {
-              name: 'Conversion Value',
+              name: 'CPA',
               type: 'line',
               yAxisIndex: 1,
-              data: convValues,
+              data: cpas,
               smooth: true,
               color: '#ec4899',
               symbolSize: 6,
@@ -495,43 +528,59 @@ const TrendCanvasWidget = ({ data }: { data: any }) => {
   
   return (
     <div>
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-          {isIaa ? `IAA Trend Analysis for ${data.country}` : `Trend Analysis for ${data.country}`}
-        </h2>
-        <div className="flex space-x-2">
-          {isIaa ? (
-            <>
-              <button 
-                onClick={() => setMetricType('conversions')}
-                className={`px-3 py-1 text-xs font-medium rounded-md ${metricType === 'conversions' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-              >
-                By Conversions
-              </button>
-              <button 
-                onClick={() => setMetricType('conversion_value')}
-                className={`px-3 py-1 text-xs font-medium rounded-md ${metricType === 'conversion_value' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-              >
-                By Conversion Value
-              </button>
-            </>
-          ) : (
-            <>
-              <button 
-                onClick={() => setMetricType('ipm')}
-                className={`px-3 py-1 text-xs font-medium rounded-md ${metricType === 'ipm' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-              >
-                By IPM
-              </button>
-              <button 
-                onClick={() => setMetricType('installs')}
-                className={`px-3 py-1 text-xs font-medium rounded-md ${metricType === 'installs' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-              >
-                By Installs
-              </button>
-            </>
-          )}
+      <div className="flex flex-col mb-4">
+        <div className="flex justify-between items-center">
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+            {isIaa ? `IAA Trend Analysis for ${data.country}` : `Trend Analysis for ${data.country}`}
+          </h2>
+          <div className="flex space-x-2">
+            {isIaa ? (
+              <>
+                <button 
+                  onClick={() => setMetricType('conversions')}
+                  className={`px-3 py-1 text-xs font-medium rounded-md ${metricType === 'conversions' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                >
+                  By Conversions
+                </button>
+                <button 
+                  onClick={() => setMetricType('conversion_value')}
+                  className={`px-3 py-1 text-xs font-medium rounded-md ${metricType === 'conversion_value' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                >
+                  By Conversion Value
+                </button>
+              </>
+            ) : (
+              <>
+                <button 
+                  onClick={() => setMetricType('ipm')}
+                  className={`px-3 py-1 text-xs font-medium rounded-md ${metricType === 'ipm' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                >
+                  By IPM
+                </button>
+                <button 
+                  onClick={() => setMetricType('installs')}
+                  className={`px-3 py-1 text-xs font-medium rounded-md ${metricType === 'installs' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                >
+                  By Installs
+                </button>
+              </>
+            )}
+          </div>
         </div>
+        {data.event_date && (
+          <div className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 flex items-center">
+            <span className="mr-1">📅</span>
+            <span>Query Date: </span>
+            <span className="font-semibold text-blue-600 dark:text-blue-400 ml-1 mr-2">{data.event_date}</span>
+            {data.prev_date && (
+              <>
+                <span>(compared to </span>
+                <span className="font-semibold text-gray-700 dark:text-gray-300 ml-1">{data.prev_date}</span>
+                <span>)</span>
+              </>
+            )}
+          </div>
+        )}
       </div>
       
       {/* Insights Section */}
@@ -1218,7 +1267,6 @@ const AppPerformanceCanvasWidget = ({ data }: { data: any }) => {
     }
   }, [data, activeTab, tsData]);
 
-  // Second useEffect for retention chart
   useEffect(() => {
     let myChart1: any = null;
     let myChart2: any = null;
@@ -1228,28 +1276,42 @@ const AppPerformanceCanvasWidget = ({ data }: { data: any }) => {
       const echarts = (window as any).echarts;
       const rData = data.retention_data;
       const dates = rData.event_dates || [];
-      const convValues = rData.conversion_value || [];
       const installs = rData.installs || [];
       const inAppActions = rData.in_app_actions || [];
+      const cpis = rData.cpi || [];
+      const cpas = rData.cpa || [];
 
       const isDarkMode = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
       const textColor = isDarkMode ? '#9CA3AF' : '#4B5563';
       const titleColor = isDarkMode ? '#F3F4F6' : '#1F2937';
       const borderColor = isDarkMode ? '#374151' : '#E5E7EB';
 
-      // 1. Installs vs Conversion Value Dual-Axis Chart
+      // 1. Installs vs CPI Dual-Axis Chart
       if (retentionChartRef1.current) {
         myChart1 = echarts.init(retentionChartRef1.current, null, { renderer: 'svg' });
         const option1 = {
           title: {
-            text: 'Installs & Conversion Value',
+            text: 'Installs & CPI',
             textStyle: { fontSize: 13, fontWeight: '600', color: titleColor }
           },
           tooltip: {
-            trigger: 'axis'
+            trigger: 'axis',
+            formatter: function (params: any) {
+              let rel = params[0].name;
+              params.forEach((p: any) => {
+                let val = p.value;
+                if (p.seriesName === 'CPI') {
+                  val = '$' + (val !== undefined && val !== null ? Number(val).toFixed(2) : '0.00');
+                } else {
+                  val = val !== undefined && val !== null ? Number(val).toLocaleString() : '0';
+                }
+                rel += `<br/>${p.marker} ${p.seriesName}: <b>${val}</b>`;
+              });
+              return rel;
+            }
           },
           legend: {
-            data: ['Installs', 'Conversion Value'],
+            data: ['Installs', 'CPI'],
             bottom: 0,
             textStyle: { color: textColor }
           },
@@ -1276,10 +1338,13 @@ const AppPerformanceCanvasWidget = ({ data }: { data: any }) => {
             },
             {
               type: 'value',
-              name: 'Conversion Value',
+              name: 'CPI ($)',
               position: 'right',
               axisLine: { show: true, lineStyle: { color: '#ec4899' } },
-              axisLabel: { color: textColor }
+              axisLabel: { 
+                formatter: '${value}',
+                color: textColor 
+              }
             }
           ],
           series: [
@@ -1293,10 +1358,10 @@ const AppPerformanceCanvasWidget = ({ data }: { data: any }) => {
               lineStyle: { width: 3 }
             },
             {
-              name: 'Conversion Value',
+              name: 'CPI',
               type: 'line',
               yAxisIndex: 1,
-              data: convValues,
+              data: cpis,
               smooth: true,
               color: '#ec4899',
               symbolSize: 6,
@@ -1307,19 +1372,32 @@ const AppPerformanceCanvasWidget = ({ data }: { data: any }) => {
         myChart1.setOption(option1);
       }
 
-      // 2. In-App Actions vs Conversion Value Dual-Axis Chart
+      // 2. In-App Actions vs CPA Dual-Axis Chart
       if (retentionChartRef2.current) {
         myChart2 = echarts.init(retentionChartRef2.current, null, { renderer: 'svg' });
         const option2 = {
           title: {
-            text: 'In-App Actions & Conversion Value',
+            text: 'In-App Actions & CPA',
             textStyle: { fontSize: 13, fontWeight: '600', color: titleColor }
           },
           tooltip: {
-            trigger: 'axis'
+            trigger: 'axis',
+            formatter: function (params: any) {
+              let rel = params[0].name;
+              params.forEach((p: any) => {
+                let val = p.value;
+                if (p.seriesName === 'CPA') {
+                  val = '$' + (val !== undefined && val !== null ? Number(val).toFixed(2) : '0.00');
+                } else {
+                  val = val !== undefined && val !== null ? Number(val).toLocaleString() : '0';
+                }
+                rel += `<br/>${p.marker} ${p.seriesName}: <b>${val}</b>`;
+              });
+              return rel;
+            }
           },
           legend: {
-            data: ['In-App Actions', 'Conversion Value'],
+            data: ['In-App Actions', 'CPA'],
             bottom: 0,
             textStyle: { color: textColor }
           },
@@ -1346,10 +1424,13 @@ const AppPerformanceCanvasWidget = ({ data }: { data: any }) => {
             },
             {
               type: 'value',
-              name: 'Conversion Value',
+              name: 'CPA ($)',
               position: 'right',
               axisLine: { show: true, lineStyle: { color: '#ec4899' } },
-              axisLabel: { color: textColor }
+              axisLabel: { 
+                formatter: '${value}',
+                color: textColor 
+              }
             }
           ],
           series: [
@@ -1363,10 +1444,10 @@ const AppPerformanceCanvasWidget = ({ data }: { data: any }) => {
               lineStyle: { width: 3 }
             },
             {
-              name: 'Conversion Value',
+              name: 'CPA',
               type: 'line',
               yAxisIndex: 1,
-              data: convValues,
+              data: cpas,
               smooth: true,
               color: '#ec4899',
               symbolSize: 6,

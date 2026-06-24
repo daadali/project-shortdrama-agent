@@ -89,11 +89,15 @@ async def trend_workflow_tool(
                 prev_val = cur_val - 7
             cur_filter_sql = f"event_date = {cur_val}"
             prev_filter_sql = f"event_date = {prev_val}"
+            evt_date_str = str(cur_val)
+            prev_date_str = str(prev_val)
         else:
             cur_str = max_dt.strftime("%Y-%m-%d")
             prev_str = prev_dt.strftime("%Y-%m-%d")
             cur_filter_sql = f"event_date = '{cur_str}'"
             prev_filter_sql = f"event_date = '{prev_str}'"
+            evt_date_str = cur_str
+            prev_date_str = prev_str
             
         print(f"Current week filter: {cur_filter_sql}", flush=True)
         print(f"Previous week filter: {prev_filter_sql}", flush=True)
@@ -185,7 +189,9 @@ async def trend_workflow_tool(
                   SUM(SAFE_CAST(conversions AS INT64)) AS conversions,
                   SUM(SAFE_CAST(conversion_value AS FLOAT64)) AS conversion_value,
                   SUM(SAFE_CAST(installs AS INT64)) AS installs,
-                  SUM(SAFE_CAST(in_app_actions AS INT64)) AS in_app_actions
+                  SUM(SAFE_CAST(in_app_actions AS INT64)) AS in_app_actions,
+                  SUM(SAFE_CAST(cost_usd AS FLOAT64)) / NULLIF(SUM(SAFE_CAST(installs AS INT64)), 0) AS cpi,
+                  SUM(SAFE_CAST(cost_usd AS FLOAT64)) / NULLIF(SUM(SAFE_CAST(in_app_actions AS INT64)), 0) AS cpa
                 FROM `{table_name}`
                 WHERE country = @country
                   AND event_date IS NOT NULL
@@ -213,6 +219,8 @@ async def trend_workflow_tool(
             conv_vals = []
             installs = []
             in_app_actions = []
+            cpis = []
+            cpas = []
             if ret_result.rows:
                 for r in ret_result.rows:
                     d_val = r[0]
@@ -226,13 +234,17 @@ async def trend_workflow_tool(
                     conv_vals.append(float(r[2]) if r[2] is not None else 0.0)
                     installs.append(int(float(r[3])) if r[3] is not None else 0)
                     in_app_actions.append(int(float(r[4])) if r[4] is not None else 0)
+                    cpis.append(float(r[5]) if r[5] is not None else 0.0)
+                    cpas.append(float(r[6]) if r[6] is not None else 0.0)
                     
             retention_data = {
                 "event_dates": e_dates,
                 "conversions": convs,
                 "conversion_value": conv_vals,
                 "installs": installs,
-                "in_app_actions": in_app_actions
+                "in_app_actions": in_app_actions,
+                "cpi": cpis,
+                "cpa": cpas
             }
         print("Queries completed.", flush=True)
         
@@ -409,7 +421,9 @@ async def trend_workflow_tool(
             "plot_data": plot_data,
             "setting_data": setting_data,
             "top_videos": top_videos,
-            "artifact_id": artifact_id
+            "artifact_id": artifact_id,
+            "event_date": evt_date_str,
+            "prev_date": prev_date_str
         }
         
         if tool_context and hasattr(tool_context, 'state'):

@@ -156,7 +156,9 @@ async def app_performance_workflow_tool(
                   SUM(SAFE_CAST(conversions AS INT64)) AS conversions,
                   SUM(SAFE_CAST(conversion_value AS FLOAT64)) AS conversion_value,
                   SUM(SAFE_CAST(installs AS INT64)) AS installs,
-                  SUM(SAFE_CAST(in_app_actions AS INT64)) AS in_app_actions
+                  SUM(SAFE_CAST(in_app_actions AS INT64)) AS in_app_actions,
+                  SUM(SAFE_CAST(cost_usd AS FLOAT64)) / NULLIF(SUM(SAFE_CAST(installs AS INT64)), 0) AS cpi,
+                  SUM(SAFE_CAST(cost_usd AS FLOAT64)) / NULLIF(SUM(SAFE_CAST(in_app_actions AS INT64)), 0) AS cpa
                 FROM `gps-search-350400.shortdrama_agent.shortdrama_video_retention_fast`
                 WHERE app_id IN UNNEST(@app_ids)
                 GROUP BY event_date
@@ -199,6 +201,8 @@ async def app_performance_workflow_tool(
             conv_vals = []
             installs = []
             in_app_actions = []
+            cpis = []
+            cpas = []
             if ret_result.rows:
                 for r in ret_result.rows:
                     d_val = r[0]
@@ -212,13 +216,17 @@ async def app_performance_workflow_tool(
                     conv_vals.append(float(r[2]) if r[2] is not None else 0.0)
                     installs.append(int(float(r[3])) if r[3] is not None else 0)
                     in_app_actions.append(int(float(r[4])) if r[4] is not None else 0)
+                    cpis.append(float(r[5]) if r[5] is not None else 0.0)
+                    cpas.append(float(r[6]) if r[6] is not None else 0.0)
                     
             retention_data = {
                 "event_dates": e_dates,
                 "conversions": convs,
                 "conversion_value": conv_vals,
                 "installs": installs,
-                "in_app_actions": in_app_actions
+                "in_app_actions": in_app_actions,
+                "cpi": cpis,
+                "cpa": cpas
             }
             
         target_data = {}

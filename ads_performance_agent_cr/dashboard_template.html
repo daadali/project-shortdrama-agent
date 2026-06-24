@@ -84,9 +84,50 @@
               // Create DOM element
               const card = document.createElement('div');
               card.className = "dashboard-card";
+              
+              let timestampHtml = '';
+              if (chart.chart_type === 'bubble' || chart.chart_type === 'comparative_bar' || chart.chart_type === 'bar' || chart.chart_type === 'trend') {
+                  let dateRangeStr = '';
+                  const dateIdx = columns.findIndex(col => {
+                      const c = col.toLowerCase();
+                      return c.includes('date') || c.includes('week') || c.includes('month') || c === 'day' || c === 'dt';
+                  });
+                  
+                  if (dateIdx !== -1 && rows.length > 0) {
+                      const dates = rows.map(r => r[dateIdx]).filter(val => val !== undefined && val !== null && val !== '');
+                      if (dates.length > 0) {
+                          const uniqueDates = [...new Set(dates)].sort();
+                          if (uniqueDates.length === 1) {
+                              dateRangeStr = `Date: ${uniqueDates[0]}`;
+                          } else if (uniqueDates.length > 1) {
+                              dateRangeStr = `Date Range: ${uniqueDates[0]} to ${uniqueDates[uniqueDates.length - 1]}`;
+                          }
+                      }
+                  }
+                  
+                  if (!dateRangeStr) {
+                      const now = new Date();
+                      const formattedTime = now.toLocaleString('en-US', {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                          hour12: true
+                      });
+                      dateRangeStr = `As of: ${formattedTime}`;
+                  }
+                  
+                  timestampHtml = `<div class="chart-timestamp" style="font-size: 0.75rem; color: #64748b; margin-top: 4px; font-weight: 500;">${dateRangeStr}</div>`;
+              }
+
               card.innerHTML = `
                   <div class="card-header-row">
-                      <h2>${chart.title || 'Chart insight'}</h2>
+                      <div>
+                          <h2>${chart.title || 'Chart insight'}</h2>
+                          ${timestampHtml}
+                      </div>
                       <span class="badge ${badgeClass}">${badgeText}</span>
                   </div>
                   <div id="${chartId}" class="chart-container"></div>
