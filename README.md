@@ -100,7 +100,7 @@ Create a `.env` file inside the `agent/` folder:
 ```bash
 # Core Google Vertex AI Credentials
 GOOGLE_API_KEY="your-gemini-api-key"
-GCP_PROJECT_ID="gps-search-350400"
+GCP_PROJECT_ID="YOU_GCP_PROJECT_ID"
 GCS_BUCKET_NAME="your-gcs-bucket-for-html-dashboards"
 
 # Database Connection (PostgreSQL Session state)
